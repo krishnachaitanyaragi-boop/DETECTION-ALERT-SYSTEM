@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AgriGuard Dashboard</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      transition: background-color 0.5s ease-in-out;
+    }
+
+    h1 {
+      font-size: 2rem;
+      margin-bottom: 20px;
+    }
+
+    .status-box {
+      width: 320px;
+      padding: 40px;
+      border-radius: 15px;
+      font-size: 1.8em;
+      font-weight: bold;
+      color: white;
+      box-shadow: 0px 4px 10px rgba(0,0,0,0.3);
+      transition: background 0.3s ease-in-out, transform 0.3s ease-in-out;
+    }
+
+    .safe {
+      background: linear-gradient(135deg, #00c853, #43a047);
+    }
+
+    .alert {
+      background: linear-gradient(135deg, #d50000, #ff1744);
+      animation: blink 1s infinite alternate;
+      transform: scale(1.05);
+    }
+
+    @keyframes blink {
+      from { opacity: 1; }
+      to { opacity: 0.4; }
+    }
+  </style>
+</head>
+<body>
+  <h1>🚜 AgriGuard IoT Dashboard</h1>
+  <div id="status" class="status-box safe">✅ No Intrusion Detected</div>
+  <div id="timestamp" style="margin-top:12px; font-family: Arial, sans-serif; color:#555; font-size:0.95rem;"></div>
+  <div id="detections" style="margin-top:16px; font-family: Arial, sans-serif; color:#222; font-size:1rem; max-width: 480px; text-align:center;"></div>
+
+  <script>
+    function formatTime(isoString) {
+      if (!isoString) return "";
+      try {
+        const d = new Date(isoString);
+        return d.toLocaleString();
+      } catch (e) {
+        return isoString;
+      }
+    }
+
+    async function fetchStatus() {
+      try {
+        let res = await fetch("/status");
+        let data = await res.json();
+        let box = document.getElementById("status");
+        let ts = document.getElementById("timestamp");
+        let det = document.getElementById("detections");
+
+        if (data.motion_detected) {
+          document.body.style.backgroundColor = "#ffe6e6"; // Light red background
+          box.className = "status-box alert";
+          box.textContent = "🚨 Motion Detected!";
+          ts.textContent = data.last_motion_time ? `Last motion: ${formatTime(data.last_motion_time)}` : "";
+          if (Array.isArray(data.detections) && data.detections.length > 0) {
+            const top = data.detections
+              .sort((a,b) => (b.confidence||0) - (a.confidence||0))
+              .slice(0, 5)
+              .map(d => `${d.label} (${Math.round((d.confidence||0)*100)}%)`)
+              .join(", ");
+            det.textContent = `Detected: ${top}`;
+          } else {
+            det.textContent = "";
+          }
+        } else {
+          document.body.style.backgroundColor = "#e8f5e9"; // Light green background
+          box.className = "status-box safe";
+          box.textContent = "✅ No Intrusion Detected";
+          ts.textContent = "";
+          det.textContent = "";
+        }
+      } catch (error) {
+        console.error("Error fetching status:", error);
+      }
+    }
+
+    setInterval(fetchStatus, 2000);
+    fetchStatus();
+  </script>
+</body>
+</html>
